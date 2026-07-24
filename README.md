@@ -1,5 +1,7 @@
 # Suikire
 
+![](./res/icon.jpg)
+
 A CLI tool for reading manga/comic CBZ files panel-by-panel with YOLO-based panel detection and a local web reader.
 
 ## How It Works
