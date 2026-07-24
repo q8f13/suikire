@@ -18,16 +18,16 @@ suikire path/to/comic.cbz
 
 ```bash
 # Basic usage
-suikire example.cbz
+uv run suikire example.cbz
 
 # Custom port and confidence threshold
-suikire example.cbz --port 8999 --conf 0.5
+uv run suikire example.cbz --port 8999 --conf 0.5
 
 # Manga mode (right-to-left reading)
-suikire example.cbz --rtl
+uv run suikire example.cbz --rtl
 
 # Skip cache, force re-detection
-suikire example.cbz --no-cache
+uv run suikire example.cbz --no-cache
 ```
 
 Keyboard shortcuts in the reader: left/right arrows for prev/next, `p` to toggle page/panel mode.
@@ -50,7 +50,7 @@ tests/            # pytest test suite
 ## Installation
 
 ```bash
-git clone <repo-url> && cd suikire
+git clone https://github.com/q8f13/suikire.git && cd suikire
 uv sync
 ```
 
