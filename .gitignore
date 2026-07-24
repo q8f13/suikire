@@ -12,6 +12,14 @@ wheels/
 # Cache
 .cache/
 
+# agent
+.sisyphus/
+main.py
+plan.txt
+test2.py
+uv.lock
+
+
 # Evidence
 .sisyphus/evidence/
 
