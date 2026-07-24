@@ -1,0 +1,36 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Cache
+.cache/
+
+# Evidence
+.sisyphus/evidence/
+
+# Generated
+*.cbz
+*.cbr
+*.zip
+*.7z
+*.webp
+prediction_result.jpg
+!tests/fixtures/minimal.cbz
+
+# Model & test images (large binaries)
+best.pt
+141.jpg
+141.jpg.webp
+003.webp
+008.webp
+
+# Session state
+.sisyphus/boulder.json
+.sisyphus/notepads/

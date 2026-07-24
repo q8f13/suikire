@@ -1,0 +1,40 @@
+"""Type definitions for Comic Panel Reader."""
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Panel:
+    """A detected comic panel in kumiko-compatible xywh format.
+
+    Fields:
+        x, y, w, h: Bounding box in xywh pixel coordinates.
+        conf: YOLO confidence score (0.0-1.0). For fallback panels, this is 0.0.
+    """
+
+    x: int
+    y: int
+    w: int
+    h: int
+    conf: float = 0.0
+
+
+@dataclass
+class PageResult:
+    """Panel detection result for a single page.
+
+    Matches kumiko JSON contract: {filename, size: [w, h], panels: [[x,y,w,h], ...]}
+    """
+
+    filename: str
+    size: list[int]
+    panels: list[Panel]
+
+
+@dataclass
+class CacheEntry:
+    """Cache metadata with model hash for invalidation."""
+
+    model_hash: str
+    pages: list[PageResult]
+    created_at: str

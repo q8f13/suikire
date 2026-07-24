@@ -1,0 +1,32 @@
+[project]
+name = "suikire"
+version = "0.1.0"
+description = "Suikire — manga/comic panel-by-panel reader with YOLO panel detection"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "ultralytics>=8.4.103",
+    "typer>=0.15",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.34",
+    "natsort>=8.4",
+    "pillow>=11.0",
+    "jinja2>=3.1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+]
+
+[project.scripts]
+suikire = "comic_panel.cli:app"
+
+[tool.uv]
+package = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
