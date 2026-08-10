@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import sys
 import zipfile
 from pathlib import Path
 
@@ -71,6 +72,11 @@ def extract_zip(archive_path: Path) -> list[Path]:
             for entry_name in image_entries:
                 basename = Path(entry_name).name
                 dest = extract_dir / basename
+                if dest.exists():
+                    print(
+                        f"Warning: duplicate filename '{basename}', overwriting",
+                        file=sys.stderr,
+                    )
                 with zf.open(entry_name) as src:
                     img = Image.open(src)
                     img = ImageOps.exif_transpose(img)
@@ -140,6 +146,11 @@ def extract_cbr(cbr_path: Path) -> list[Path]:
             for entry_name in image_entries:
                 basename = Path(entry_name).name
                 dest = extract_dir / basename
+                if dest.exists():
+                    print(
+                        f"Warning: duplicate filename '{basename}', overwriting",
+                        file=sys.stderr,
+                    )
                 data = rf.read(entry_name)
                 img = Image.open(io.BytesIO(data))
                 img = ImageOps.exif_transpose(img)
@@ -165,3 +176,26 @@ def extract_cbr(cbr_path: Path) -> list[Path]:
         raise rarfile.PasswordRequired(
             "CBR is password-protected and cannot be read."
         )
+
+
+def extract_archive(archive_path: Path) -> list[Path]:
+    """Extract images from a comic archive, dispatching by file extension.
+
+    Args:
+        archive_path: Path to the .cbz/.zip/.cbr archive file.
+
+    Returns:
+        List of extracted image Path objects, sorted by natural order.
+
+    Raises:
+        ValueError: If the file extension is not a supported archive format.
+    """
+    suffix = archive_path.suffix.lower()
+    if suffix in {".cbz", ".zip"}:
+        return extract_zip(archive_path)
+    if suffix == ".cbr":
+        return extract_cbr(archive_path)
+    raise ValueError(
+        f"Unsupported archive format: {archive_path.suffix}. "
+        f"Supported: .cbz, .zip, .cbr"
+    )

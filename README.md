@@ -10,7 +10,7 @@ A CLI tool for reading manga/comic CBZ files panel-by-panel with YOLO-based pane
 suikire path/to/comic.cbz
 ```
 
-1. **Extract** — unpacks the CBZ archive, flattens images
+1. **Extract** — unpacks the comic archive (CBZ, ZIP, CBR), flattens images
 2. **Sort** — natural sort for proper page ordering
 3. **Detect** — YOLOv12 model finds panel bounding boxes, converts to Kumiko-compatible format
 4. **Cache** — stores results as JSON with model-hash invalidation
@@ -21,6 +21,9 @@ suikire path/to/comic.cbz
 ```bash
 # Basic usage
 uv run suikire example.cbz
+
+# Read a CBR (RAR) file
+uv run suikire example.cbr --port 8999
 
 # Custom port and confidence threshold
 uv run suikire example.cbz --port 8999 --conf 0.5
@@ -39,7 +42,7 @@ Keyboard shortcuts in the reader: left/right arrows for prev/next, `p` to toggle
 ```
 src/comic_panel/
     cli.py        # typer CLI entry point
-    extract.py    # CBZ extraction (ZIP, SHA256 hashing)
+    extract.py    # Archive extraction (CBZ, ZIP, CBR)
     sort.py       # natural sort for page ordering
     detect.py     # YOLO panel detection (xyxy to xywh, manga sort)
     cache.py      # JSON cache with model-hash invalidation
@@ -59,6 +62,16 @@ uv sync
 The YOLO model file (`best.pt`) is not included in the repository due to size.
 Download it from Hugging Face and place it in the project root before use.
 
+### CBR Support (RAR archives)
+
+CBR files require `unrar` to be installed on your system:
+
+- **Windows**: Download from [rarlab.com](https://www.rarlab.com/download.htm) and add to PATH
+- **macOS**: `brew install unrar`
+- **Linux**: `apt install unrar` / `dnf install unrar`
+
+If unrar is not found, a clear error message will be displayed.
+
 ## Credits & Licensing
 
 ### Panel Detection Model
@@ -75,7 +88,7 @@ Licensed under **GNU AGPL-3.0** to comply with Kumiko's copyleft license (AGPL-3
 
 ## Roadmap
 
-- [ ] **More archive format support** — CBR (RAR), ZIP, 7z, PDF
+- [x] **More archive format support** — CBZ, ZIP, CBR done; 7z, PDF pending
 - [ ] **Streaming panel detection** — process pages on-demand instead of all upfront
 - [ ] **Improve irregular panel detection** — may add postprocessing or switch to alternative panel extraction solutions in the future
 - [ ] **Manga organization UX** — library view, series grouping, reading progress tracking

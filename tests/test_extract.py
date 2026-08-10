@@ -1,8 +1,16 @@
 """Tests for archive extraction module."""
+import io
 from pathlib import Path
+import shutil
 import zipfile
 import pytest
-from comic_panel.extract import extract_zip, extract_cbr, compute_archive_hash
+from PIL import Image
+from comic_panel.extract import (
+    extract_zip,
+    extract_cbr,
+    extract_archive,
+    compute_archive_hash,
+)
 
 
 def test_extracts_three_images():
@@ -41,6 +49,34 @@ def test_compute_archive_hash():
     assert all(c in "0123456789abcdef" for c in h)
 
 
+def test_duplicate_basename_warns(tmp_path, capsys):
+    cbz = tmp_path / "duplicate.cbz"
+    buf = io.BytesIO()
+    Image.new("RGB", (10, 10), "white").save(buf, format="JPEG")
+    with zipfile.ZipFile(cbz, "w") as zf:
+        zf.writestr("subdir_a/page_001.jpg", buf.getvalue())
+        zf.writestr("subdir_b/page_001.jpg", buf.getvalue())
+
+    images = extract_zip(cbz)
+    captured = capsys.readouterr()
+
+    assert "duplicate filename 'page_001.jpg'" in captured.err
+    # Flattening means both entries collide: last one wins.
+    # The returned list has two entries pointing at the same file,
+    # but only one physical file exists on disk.
+    assert len(images) == 2
+    assert len({p for p in images}) == 1
+    assert images[0].exists()
+    # Only one physical file exists in this archive's cache dir
+    on_disk = list((Path(".cache") / compute_archive_hash(cbz) / "extracted").iterdir())
+    assert len(on_disk) == 1
+
+    # Clean up cache dir for this archive
+    cache_dir = Path(".cache") / compute_archive_hash(cbz) / "extracted"
+    if cache_dir.exists():
+        shutil.rmtree(cache_dir, ignore_errors=True)
+
+
 # ── CBR extraction tests ──────────────────────────────────────────
 
 def test_extracts_cbr_three_images():
@@ -66,3 +102,25 @@ def test_cbr_corrupt_raises():
 def test_cbr_missing_file():
     with pytest.raises(FileNotFoundError):
         extract_cbr(Path("tests/fixtures/nonexistent.cbr"))
+
+
+# ── Dispatcher tests ──────────────────────────────────────────────
+
+def test_dispatcher_zip():
+    images = extract_archive(Path("tests/fixtures/minimal.cbz"))
+    assert len(images) == 3
+    for img in images:
+        assert img.exists()
+
+
+def test_dispatcher_cbr():
+    images = extract_archive(Path("tests/fixtures/minimal.cbr"))
+    assert len(images) == 3
+    for img in images:
+        assert img.exists()
+
+
+def test_dispatcher_unsupported():
+    unsupported = Path("tests/fixtures/minimal.pdf")
+    with pytest.raises(ValueError, match="Unsupported archive format"):
+        extract_archive(unsupported)
