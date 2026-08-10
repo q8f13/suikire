@@ -60,7 +60,7 @@ uv sync
 ```
 
 The YOLO model file (`best.pt`) is not included in the repository due to size.
-Download it from Hugging Face and place it in the project root before use.
+[Download it from Hugging Face](https://huggingface.co/mosesb/best-comic-panel-detection/tree/main) and place it in the project root before use.
 
 ### CBR Support (RAR archives)
 
