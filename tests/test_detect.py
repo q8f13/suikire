@@ -5,8 +5,8 @@ from comic_panel.detect import detect_panels, compute_model_hash
 
 
 def test_empty_pages_fallback():
-    from comic_panel.extract import extract_cbz
-    images = extract_cbz(Path("tests/fixtures/minimal.cbz"))
+    from comic_panel.extract import extract_zip
+    images = extract_zip(Path("tests/fixtures/minimal.cbz"))
     assert len(images) == 3
     results = detect_panels(images[:1], conf=0.95)
     assert len(results) == 1

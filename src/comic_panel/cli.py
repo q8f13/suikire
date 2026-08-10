@@ -8,7 +8,7 @@ import typer
 import uvicorn
 
 from comic_panel.constants import DEFAULT_CONF, DEFAULT_PORT, MODEL_PATH
-from comic_panel.extract import extract_cbz
+from comic_panel.extract import extract_zip
 from comic_panel.cache import load_cache, save_cache
 from comic_panel.detect import detect_panels, compute_model_hash
 from comic_panel.types import CacheEntry
@@ -49,7 +49,7 @@ def main(
     # Extract CBZ
     typer.echo("Extracting pages...")
     try:
-        images = extract_cbz(cbz_path)
+        images = extract_zip(cbz_path)
     except Exception as e:
         typer.echo(f"Error extracting CBZ: {e}", err=True)
         raise typer.Exit(code=1)

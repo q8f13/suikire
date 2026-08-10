@@ -26,6 +26,7 @@ uv.lock
 # Generated
 *.cbz
 *.cbr
+!tests/fixtures/minimal.cbr
 *.zip
 *.7z
 *.webp

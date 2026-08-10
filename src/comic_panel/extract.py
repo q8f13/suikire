@@ -10,34 +10,34 @@ from comic_panel.constants import CACHE_DIR, IMAGE_EXTENSIONS
 from comic_panel.sort import natural_sort
 
 
-def compute_cbz_hash(cbz_path: Path) -> str:
-    """Compute SHA-256 hash of a CBZ file."""
-    return hashlib.sha256(cbz_path.read_bytes()).hexdigest()
+def compute_archive_hash(archive_path: Path) -> str:
+    """Compute SHA-256 hash of a comic archive file."""
+    return hashlib.sha256(archive_path.read_bytes()).hexdigest()
 
 
-def extract_cbz(cbz_path: Path) -> list[Path]:
-    """Extract images from a CBZ archive to a persistent cache directory.
+def extract_zip(archive_path: Path) -> list[Path]:
+    """Extract images from a ZIP-based comic archive to a persistent cache directory.
 
     Extracts all image files to .cache/<sha256>/extracted/, flattening
     any subdirectory structure. Applies EXIF orientation correction.
     Returns paths sorted by natural order.
 
     Args:
-        cbz_path: Path to the .cbz file.
+        archive_path: Path to the .cbz/.zip file.
 
     Returns:
         List of extracted image Path objects, sorted by natural order.
 
     Raises:
-        FileNotFoundError: If CBZ doesn't exist.
+        FileNotFoundError: If the archive doesn't exist.
         zipfile.BadZipFile: If file is not a valid ZIP.
-        ValueError: If CBZ contains no valid image files.
+        ValueError: If the archive contains no valid image files.
     """
-    if not cbz_path.is_file():
-        raise FileNotFoundError(f"CBZ file not found: {cbz_path}")
+    if not archive_path.is_file():
+        raise FileNotFoundError(f"Archive file not found: {archive_path}")
 
-    cbz_hash = compute_cbz_hash(cbz_path)
-    extract_dir = CACHE_DIR / cbz_hash / "extracted"
+    archive_hash = compute_archive_hash(archive_path)
+    extract_dir = CACHE_DIR / archive_hash / "extracted"
 
     # Idempotent: skip if already extracted
     if extract_dir.exists():
@@ -51,7 +51,7 @@ def extract_cbz(cbz_path: Path) -> list[Path]:
     extract_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        with zipfile.ZipFile(cbz_path, "r") as zf:
+        with zipfile.ZipFile(archive_path, "r") as zf:
             entries = zf.namelist()
             image_entries = [
                 e
@@ -62,7 +62,7 @@ def extract_cbz(cbz_path: Path) -> list[Path]:
 
             if not image_entries:
                 raise ValueError(
-                    f"CBZ contains no image files: {cbz_path}"
+                    f"Archive contains no image files: {archive_path}"
                 )
 
             extracted = []
@@ -79,5 +79,5 @@ def extract_cbz(cbz_path: Path) -> list[Path]:
 
     except zipfile.BadZipFile:
         raise zipfile.BadZipFile(
-            f"Not a valid CBZ/ZIP file: {cbz_path}"
+            f"Not a valid CBZ/ZIP file: {archive_path}"
         )
