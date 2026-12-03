@@ -30,7 +30,9 @@ def test_reader_renders_pages_and_rtl(monkeypatch):
     resp = client.get("/")
     assert resp.status_code == 200
     assert "page_01.jpg" in resp.text
-    assert "dir='rtl'" in resp.text
+    # Reader container must stay LTR so Kumiko's left/position() math stays accurate
+    assert "dir='rtl'" not in resp.text
+    assert "direction: rtl" not in resp.text
     assert "numbering:" not in resp.text
 
 
