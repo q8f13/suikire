@@ -2,7 +2,11 @@
 
 from dataclasses import dataclass
 
-from comic_panel.constants import CACHE_SCHEMA_VERSION, DEFAULT_CONF
+from comic_panel.constants import (
+    CACHE_SCHEMA_VERSION,
+    DEFAULT_CONF,
+    DEFAULT_DETECTOR,
+)
 
 
 @dataclass
@@ -11,7 +15,7 @@ class Panel:
 
     Fields:
         x, y, w, h: Bounding box in xywh pixel coordinates.
-        conf: YOLO confidence score (0.0-1.0). For fallback panels, this is 0.0.
+        conf: Detector confidence score (0.0-1.0). For fallback panels, this is 0.0.
     """
 
     x: int
@@ -35,10 +39,11 @@ class PageResult:
 
 @dataclass
 class CacheEntry:
-    """Cache metadata with model hash, confidence, and schema version."""
+    """Cache metadata with model hash, detector, confidence, and schema version."""
 
     model_hash: str
     pages: list[PageResult]
     created_at: str
     conf: float = DEFAULT_CONF
     schema_version: int = CACHE_SCHEMA_VERSION
+    detector: str = DEFAULT_DETECTOR

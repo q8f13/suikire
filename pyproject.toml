@@ -1,10 +1,14 @@
 [project]
 name = "suikire"
 version = "0.1.0"
-description = "Suikire — manga/comic panel-by-panel reader with YOLO panel detection"
+description = "Suikire — manga/comic panel-by-panel reader with RF-DETR & YOLO panel detection"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "onnxruntime-directml>=1.19; sys_platform == 'win32'",
+    "onnxruntime>=1.19; sys_platform != 'win32'",
+    "huggingface-hub>=0.25",
+    "numpy>=1.26",
     "ultralytics>=8.4.103",
     "typer>=0.15",
     "fastapi>=0.115",
