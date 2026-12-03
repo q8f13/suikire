@@ -17,21 +17,13 @@ def test_unsupported_extension_rejected():
     assert "unsupported" in result.output.lower()
 
 
-def test_cli_help_shows_formats_and_detector_options():
+def test_cli_help_shows_formats_and_device_options():
     result = runner.invoke(cli_mod.app, ["--help"])
     assert result.exit_code == 0
     assert ".cbz" in result.output
     assert ".cbr" in result.output
-    assert "--detector" in result.output
     assert "--device" in result.output
-
-
-def test_cli_rejects_invalid_detector(test_cbz_path: Path):
-    result = runner.invoke(
-        cli_mod.app, [str(test_cbz_path), "--detector", "invalid_backend"]
-    )
-    assert result.exit_code == 1
-    assert "unsupported detector" in result.output.lower()
+    assert "--model" in result.output
 
 
 def test_cli_rejects_invalid_device(test_cbz_path: Path):
@@ -97,7 +89,7 @@ def test_cli_cache_hit_and_rtl_resort_without_redetect(
     monkeypatch.setattr(cli_mod, "detect_panels", fake_detect)
     monkeypatch.setattr(cli_mod.uvicorn, "run", lambda *a, **kw: None)
 
-    # 1st run (LTR, default rfdetr): cache miss -> runs detection
+    # 1st run (LTR): cache miss -> runs detection
     r1 = runner.invoke(
         cli_mod.app,
         [str(test_cbz_path), "--conf", "0.4", "--model", str(fake_model)],
@@ -106,7 +98,7 @@ def test_cli_cache_hit_and_rtl_resort_without_redetect(
     assert detect_calls == 1
     assert server_mod.pages_data[0].panels == [left, right]
 
-    # 2nd run (RTL, same conf & detector): cache hit -> no detection, panels re-sorted RTL
+    # 2nd run (RTL, same conf): cache hit -> no detection, panels re-sorted RTL
     r2 = runner.invoke(
         cli_mod.app,
         [str(test_cbz_path), "--conf", "0.4", "--rtl", "--model", str(fake_model)],
@@ -122,86 +114,3 @@ def test_cli_cache_hit_and_rtl_resort_without_redetect(
     )
     assert r3.exit_code == 0
     assert detect_calls == 2
-
-
-def test_cli_detector_cache_separation(
-    test_cbz_path: Path, tmp_path: Path, monkeypatch
-):
-    fake_weights = tmp_path / "weights.bin"
-    fake_weights.write_bytes(b"shared-fake-weights-bytes")
-
-    seen_detectors: list[str] = []
-
-    def fake_detect(
-        images,
-        conf=None,
-        model_path=None,
-        detector="rfdetr",
-        device="auto",
-        rtl=False,
-        on_progress=None,
-    ):
-        seen_detectors.append(detector)
-        pages = [
-            PageResult(
-                filename=img.name,
-                size=[500, 500],
-                panels=[Panel(x=10, y=10, w=200, h=200, conf=0.9)],
-            )
-            for img in images
-        ]
-        if on_progress:
-            for idx in range(len(images)):
-                on_progress(idx + 1, len(images))
-        return pages
-
-    monkeypatch.setattr(cli_mod, "detect_panels", fake_detect)
-    monkeypatch.setattr(cli_mod.uvicorn, "run", lambda *a, **kw: None)
-
-    # 1st run with rfdetr: cache miss
-    r1 = runner.invoke(
-        cli_mod.app,
-        [
-            str(test_cbz_path),
-            "--detector",
-            "rfdetr",
-            "--conf",
-            "0.4",
-            "--model",
-            str(fake_weights),
-        ],
-    )
-    assert r1.exit_code == 0
-    assert seen_detectors == ["rfdetr"]
-
-    # 2nd run with rfdetr (same conf & weights): cache hit
-    r2 = runner.invoke(
-        cli_mod.app,
-        [
-            str(test_cbz_path),
-            "--detector",
-            "rfdetr",
-            "--conf",
-            "0.4",
-            "--model",
-            str(fake_weights),
-        ],
-    )
-    assert r2.exit_code == 0
-    assert seen_detectors == ["rfdetr"]
-
-    # 3rd run with yolo (even with same conf & weights): cache miss due to detector mismatch
-    r3 = runner.invoke(
-        cli_mod.app,
-        [
-            str(test_cbz_path),
-            "--detector",
-            "yolo",
-            "--conf",
-            "0.4",
-            "--model",
-            str(fake_weights),
-        ],
-    )
-    assert r3.exit_code == 0
-    assert seen_detectors == ["rfdetr", "yolo"]

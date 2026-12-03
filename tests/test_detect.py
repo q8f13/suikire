@@ -174,8 +174,6 @@ def test_compute_model_hash_explicit_path(tmp_path: Path):
     fake_model = tmp_path / "model.onnx"
     fake_model.write_bytes(b"rfdetr-onnx-bytes")
     h_rfdetr = compute_model_hash(model_path=fake_model, detector="rfdetr")
-    h_yolo = compute_model_hash(model_path=fake_model, detector="yolo")
-    assert h_rfdetr == h_yolo
     assert len(h_rfdetr) == 64
     assert all(c in "0123456789abcdef" for c in h_rfdetr)
 
@@ -222,39 +220,3 @@ def test_rfdetr_real_smoke(test_cbz_path: Path):
         assert p.x + p.w <= w and p.y + p.h <= h
     # Generous upper bound covering first-run session init on CPU or DirectML
     assert elapsed_s < 60.0, f"RF-DETR smoke test too slow: {elapsed_s:.2f}s"
-
-
-@pytest.mark.slow
-@pytest.mark.skipif(not Path("best.pt").is_file(), reason="best.pt not present")
-def test_empty_pages_fallback_yolo(test_cbz_path: Path):
-    from comic_panel.extract import extract_zip
-
-    images = extract_zip(test_cbz_path)
-    assert len(images) == 3
-    results = detect_panels(images[:1], conf=0.95, detector="yolo")
-    assert len(results) == 1
-    assert len(results[0].panels) >= 1
-    for p in results[0].panels:
-        assert p.w > 0 and p.h > 0
-        assert p.x >= 0 and p.y >= 0
-
-
-@pytest.mark.slow
-@pytest.mark.skipif(not Path("best.pt").is_file(), reason="best.pt not present")
-def test_panel_format_conversion_yolo():
-    if Path("141.jpg").exists():
-        results = detect_panels([Path("141.jpg")], conf=0.25, detector="yolo")
-        assert len(results) == 1
-        for panel in results[0].panels:
-            assert panel.w > 0
-            assert panel.h > 0
-            assert panel.x >= 0
-            assert panel.y >= 0
-
-
-@pytest.mark.slow
-@pytest.mark.skipif(not Path("best.pt").is_file(), reason="best.pt not present")
-def test_compute_model_hash_yolo():
-    h = compute_model_hash(detector="yolo")
-    assert len(h) == 64
-    assert all(c in "0123456789abcdef" for c in h)

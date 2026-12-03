@@ -1,4 +1,4 @@
-"""Suikire — manga/comic panel-by-panel reader with RF-DETR & YOLO panel detection."""
+"""Suikire — manga/comic panel-by-panel reader with RF-DETR ONNX panel detection."""
 
 __version__ = "0.1.0"
 
@@ -8,7 +8,6 @@ from comic_panel.constants import (
     DEFAULT_DETECTOR,
     DEFAULT_PORT,
     DEFAULT_RFDETR_CONF,
-    DEFAULT_YOLO_CONF,
     IMAGE_EXTENSIONS,
     MIN_PANEL_SIZE,
     RFDETR_HF_FILENAME,
@@ -33,7 +32,6 @@ __all__ = [
     "DEFAULT_DETECTOR",
     "SUPPORTED_DETECTORS",
     "DEFAULT_RFDETR_CONF",
-    "DEFAULT_YOLO_CONF",
     "DEFAULT_CONF",
     "RFDETR_HF_REPO",
     "RFDETR_HF_FILENAME",

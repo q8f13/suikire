@@ -1,31 +1,24 @@
-"""Panel detection module with RF-DETR/YOLO backends, IoU dedup, and spread-aware sorting."""
+"""Panel detection module with RF-DETR ONNX backend, IoU dedup, and spread-aware BSP sorting."""
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
-
-from PIL import Image
 
 from comic_panel.constants import (
     DEFAULT_DETECTOR,
-    MIN_PANEL_SIZE,
     SUPPORTED_DETECTORS,
     resolve_default_conf,
-    resolve_model_path,
 )
 from comic_panel.detectors.rfdetr import detect_rfdetr, ensure_rfdetr_model
 from comic_panel.extract import compute_file_hash
 from comic_panel.types import PageResult, Panel
 
-_models: dict[Path, Any] = {}
-
 SPREAD_ASPECT_RATIO: float = 1.15
-YOLO_IOU_THRESHOLD: float = 0.5
+DEFAULT_IOU_THRESHOLD: float = 0.7
 
 
 def _remove_overlapping(
     panels: list[Panel],
-    iou_threshold: float = YOLO_IOU_THRESHOLD,
+    iou_threshold: float = DEFAULT_IOU_THRESHOLD,
 ) -> list[Panel]:
     """Remove duplicate overlapping panels using IoU, keeping higher confidence.
 
@@ -203,85 +196,6 @@ def _sort_panels_manga(
     return sort_panels(panels, rtl=True, page_w=page_w, page_h=page_h)
 
 
-def _get_model(model_path: Path | None = None) -> Any:
-    """Load and cache the YOLO model for a given weights path."""
-    from ultralytics import YOLO
-
-    resolved = resolve_model_path(model_path, detector="yolo").resolve()
-    if resolved not in _models:
-        if not resolved.is_file():
-            raise FileNotFoundError(
-                f"Model file '{resolved}' not found. "
-                "Provide --model, set SUIKIRE_MODEL_PATH, or place best.pt in the current directory."
-            )
-        _models[resolved] = YOLO(str(resolved))
-    return _models[resolved]
-
-
-def _detect_yolo(
-    image_paths: list[Path],
-    conf: float,
-    model_path: Path | None = None,
-    rtl: bool = False,
-    on_progress: Callable[[int, int], None] | None = None,
-) -> list[PageResult]:
-    """Detect comic panels using the legacy YOLO backend."""
-    model = _get_model(model_path)
-    page_results: list[PageResult] = []
-    total = len(image_paths)
-
-    for idx, img_path in enumerate(image_paths):
-        result = model.predict(
-            source=str(img_path),
-            conf=conf,
-            verbose=False,
-        )[0]
-
-        with Image.open(img_path) as img:
-            w, h = img.size
-
-        if result.boxes is None or len(result.boxes) == 0:
-            panels = [Panel(x=0, y=0, w=w, h=h, conf=0.0)]
-        else:
-            panels = []
-            for box in result.boxes:
-                x1, y1, x2, y2 = box.xyxy[0].tolist()
-                conf_val = float(box.conf.item())
-                panels.append(
-                    Panel(
-                        x=int(x1),
-                        y=int(y1),
-                        w=int(x2 - x1),
-                        h=int(y2 - y1),
-                        conf=round(conf_val, 4),
-                    )
-                )
-
-        panels = [p for p in panels if p.w >= MIN_PANEL_SIZE and p.h >= MIN_PANEL_SIZE]
-        panels = _remove_overlapping(panels, iou_threshold=YOLO_IOU_THRESHOLD)
-
-        if not panels:
-            panels = [Panel(x=0, y=0, w=w, h=h, conf=0.0)]
-
-        panels = sort_panels(panels, rtl=rtl, page_w=w, page_h=h)
-
-        if len(panels) == 1 and panels[0].conf > 0.0:
-            panels[0] = Panel(x=0, y=0, w=w, h=h, conf=panels[0].conf)
-
-        page_results.append(
-            PageResult(
-                filename=img_path.name,
-                size=[w, h],
-                panels=panels,
-            )
-        )
-
-        if on_progress is not None:
-            on_progress(idx + 1, total)
-
-    return page_results
-
-
 def detect_panels(
     image_paths: list[Path],
     conf: float | None = None,
@@ -291,7 +205,7 @@ def detect_panels(
     rtl: bool = False,
     on_progress: Callable[[int, int], None] | None = None,
 ) -> list[PageResult]:
-    """Detect comic panels in a list of images using the selected detector backend.
+    """Detect comic panels in a list of images using the RF-DETR ONNX backend.
 
     Converts detector boxes to kumiko xywh ``[x, y, w, h]`` format.
     For images with no detections, returns a single full-page panel.
@@ -302,24 +216,15 @@ def detect_panels(
 
     effective_conf = resolve_default_conf(detector) if conf is None else conf
 
-    if detector == "rfdetr":
-        pages, _provider = detect_rfdetr(
-            image_paths,
-            conf=effective_conf,
-            model_path=model_path,
-            device=device,
-            rtl=rtl,
-            on_progress=on_progress,
-        )
-        return pages
-
-    return _detect_yolo(
+    pages, _provider = detect_rfdetr(
         image_paths,
         conf=effective_conf,
         model_path=model_path,
+        device=device,
         rtl=rtl,
         on_progress=on_progress,
     )
+    return pages
 
 
 def compute_model_hash(
@@ -331,14 +236,5 @@ def compute_model_hash(
         supported = ", ".join(sorted(SUPPORTED_DETECTORS))
         raise ValueError(f"Unsupported detector '{detector}'. Supported: {supported}")
 
-    if detector == "rfdetr":
-        resolved = ensure_rfdetr_model(model_path)
-        return compute_file_hash(resolved)
-
-    resolved = resolve_model_path(model_path, detector="yolo")
-    if not resolved.is_file():
-        raise FileNotFoundError(
-            f"Model file '{resolved}' not found. "
-            "Provide --model, set SUIKIRE_MODEL_PATH, or place best.pt in the current directory."
-        )
+    resolved = ensure_rfdetr_model(model_path)
     return compute_file_hash(resolved)
