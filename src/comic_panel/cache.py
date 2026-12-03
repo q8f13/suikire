@@ -1,11 +1,16 @@
-"""JSON cache module with model-hash, confidence, and schema invalidation."""
+"""JSON cache module with detector, model-hash, confidence, and schema invalidation."""
 
 import json
 import math
 import os
 from pathlib import Path
 
-from comic_panel.constants import CACHE_SCHEMA_VERSION, DEFAULT_CONF, get_cache_dir
+from comic_panel.constants import (
+    CACHE_SCHEMA_VERSION,
+    DEFAULT_CONF,
+    DEFAULT_DETECTOR,
+    get_cache_dir,
+)
 from comic_panel.extract import compute_file_hash
 from comic_panel.types import CacheEntry, PageResult, Panel
 
@@ -27,11 +32,12 @@ def load_cache(
     conf: float = DEFAULT_CONF,
     archive_hash: str | None = None,
     cache_dir: Path | None = None,
+    detector: str = DEFAULT_DETECTOR,
 ) -> CacheEntry | None:
     """Load cached panel data if valid.
 
-    Returns None if no cache exists, the schema version, model hash, or
-    confidence threshold don't match, or the archive file doesn't exist.
+    Returns None if no cache exists, the schema version, detector, model hash,
+    or confidence threshold don't match, or the archive file doesn't exist.
     """
     if not archive_path.is_file():
         return None
@@ -48,6 +54,9 @@ def load_cache(
             raise ValueError("Cache root must be a JSON object")
 
         if data.get("schema_version") != CACHE_SCHEMA_VERSION:
+            return None
+
+        if data.get("detector") != detector:
             return None
 
         if data.get("model_hash") != model_hash:
@@ -76,6 +85,7 @@ def load_cache(
             created_at=data["created_at"],
             conf=float(cached_conf),
             schema_version=int(data["schema_version"]),
+            detector=str(data["detector"]),
         )
     except (json.JSONDecodeError, UnicodeDecodeError, KeyError, TypeError, ValueError):
         cache_path.unlink(missing_ok=True)
@@ -99,6 +109,7 @@ def save_cache(
 
     data = {
         "schema_version": entry.schema_version,
+        "detector": entry.detector,
         "model_hash": entry.model_hash,
         "conf": entry.conf,
         "pages": [

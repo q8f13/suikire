@@ -41,10 +41,9 @@ def render_reader(pages: list, rtl: bool = False) -> str:
         *, *::before, *::after {{ box-sizing: border-box; }}
         html, body {{ height: 100%; margin: 0; padding: 0; overflow: hidden; }}
     </style>
-    {"<style>[dir='rtl'] .kumiko-reader {{ direction: rtl; }}</style>" if rtl else ""}
 </head>
 <body>
-    <div id="reader" class="kumiko-reader fullpage" style="height: 100%;"{" dir='rtl'" if rtl else ""}></div>
+    <div id="reader" class="kumiko-reader fullpage" style="height: 100%;"></div>
     <script>
     $(document).ready(function() {{
         var _reader = new Reader({{
