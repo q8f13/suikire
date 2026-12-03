@@ -1,6 +1,8 @@
-"""Type definitions for Comic Panel Reader."""
+"""Type definitions for Suikire."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+
+from comic_panel.constants import CACHE_SCHEMA_VERSION, DEFAULT_CONF
 
 
 @dataclass
@@ -33,8 +35,10 @@ class PageResult:
 
 @dataclass
 class CacheEntry:
-    """Cache metadata with model hash for invalidation."""
+    """Cache metadata with model hash, confidence, and schema version."""
 
     model_hash: str
     pages: list[PageResult]
     created_at: str
+    conf: float = DEFAULT_CONF
+    schema_version: int = CACHE_SCHEMA_VERSION

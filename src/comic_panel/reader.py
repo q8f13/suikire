@@ -28,8 +28,6 @@ def render_reader(pages: list, rtl: bool = False) -> str:
         [_page_to_dict(p) for p in pages], indent=2
     )
 
-    rtl_option = "numbering: 'rtl'," if rtl else ""
-
     return f"""<!DOCTYPE html>
 <html lang="en" style="height: 100%; margin: 0;">
 <head>
@@ -53,8 +51,7 @@ def render_reader(pages: list, rtl: bool = False) -> str:
             container: $('#reader'),
             comicsJson: {comics_json},
             images_dir: '/images/',
-            controls: true,
-            {rtl_option}
+            controls: true
         }});
         _reader.start();
 

@@ -1,24 +1,33 @@
-"""CLI entry point for Comic Panel Reader."""
+"""CLI entry point for Suikire."""
 
-import hashlib
 import datetime
+import threading
+import webbrowser
 from pathlib import Path
 
 import typer
 import uvicorn
 
-from comic_panel.constants import DEFAULT_CONF, DEFAULT_PORT, MODEL_PATH
-from comic_panel.extract import extract_archive
 from comic_panel.cache import load_cache, save_cache
-from comic_panel.detect import detect_panels, compute_model_hash
-from comic_panel.types import CacheEntry
+from comic_panel.constants import (
+    CACHE_SCHEMA_VERSION,
+    DEFAULT_CONF,
+    DEFAULT_PORT,
+    SUPPORTED_ARCHIVE_EXTENSIONS,
+    resolve_model_path,
+)
+from comic_panel.detect import compute_model_hash, detect_panels, sort_panels
+from comic_panel.extract import compute_archive_hash, extract_archive
+from comic_panel.types import CacheEntry, PageResult
 
 app = typer.Typer()
 
 
 @app.command()
 def main(
-    cbz_path: Path = typer.Argument(..., help="Path to the comic archive (.cbz, .zip, .cbr)"),
+    archive_path: Path = typer.Argument(
+        ..., help="Path to the comic archive (.cbz, .zip, .cbr)"
+    ),
     conf: float = typer.Option(
         DEFAULT_CONF, "--conf", help="YOLO confidence threshold (0.0-1.0)"
     ),
@@ -31,62 +40,96 @@ def main(
     rtl: bool = typer.Option(
         False, "--rtl", help="Right-to-left reading mode"
     ),
+    model: Path | None = typer.Option(
+        None, "--model", help="Path to YOLO model weights (.pt)"
+    ),
+    open_browser: bool = typer.Option(
+        False, "--open/--no-open", help="Open the reader in your default browser"
+    ),
 ) -> None:
     """Suikire — extract pages, detect panels, host local reader."""
 
-    # Validate conf range
     if not 0.0 <= conf <= 1.0:
         typer.echo(f"Error: --conf must be between 0.0 and 1.0, got {conf}", err=True)
         raise typer.Exit(code=1)
 
-    # Validate supported format
-    allowed = {".cbz", ".zip", ".cbr"}
-    if cbz_path.suffix.lower() not in allowed:
-        typer.echo(f"Error: unsupported format '{cbz_path.suffix}'. Supported: .cbz, .zip, .cbr", err=True)
+    if archive_path.suffix.lower() not in SUPPORTED_ARCHIVE_EXTENSIONS:
+        supported = ", ".join(sorted(SUPPORTED_ARCHIVE_EXTENSIONS))
+        typer.echo(
+            f"Error: unsupported format '{archive_path.suffix}'. Supported: {supported}",
+            err=True,
+        )
         raise typer.Exit(code=1)
 
-    # Validate archive exists
-    if not cbz_path.is_file():
-        typer.echo(f"Error: archive file not found: {cbz_path}", err=True)
+    if not archive_path.is_file():
+        typer.echo(f"Error: archive file not found: {archive_path}", err=True)
         raise typer.Exit(code=1)
 
-    typer.echo(f"Processing: {cbz_path.name}")
+    resolved_model = resolve_model_path(model)
+    if not resolved_model.is_file():
+        typer.echo(
+            f"Error: Model file not found: {resolved_model}. "
+            "Pass --model, set SUIKIRE_MODEL_PATH, or place best.pt in the current directory.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
 
-    # Extract archive
+    typer.echo(f"Processing: {archive_path.name}")
+
+    archive_hash = compute_archive_hash(archive_path)
+
     typer.echo("Extracting pages...")
     try:
-        images = extract_archive(cbz_path)
+        images = extract_archive(archive_path, archive_hash=archive_hash)
     except Exception as e:
         typer.echo(f"Error extracting archive: {e}", err=True)
         raise typer.Exit(code=1)
 
     typer.echo(f"  {len(images)} pages extracted")
 
-    # Compute model hash
-    model_hash = compute_model_hash()
+    model_hash = compute_model_hash(resolved_model)
 
-    # Check cache
     if not no_cache:
-        cached = load_cache(cbz_path, model_hash)
+        cached = load_cache(
+            archive_path, model_hash, conf=conf, archive_hash=archive_hash
+        )
         if cached is not None:
             typer.echo("  Using cached panel data")
             pages = cached.pages
         else:
             typer.echo("  No valid cache — running detection...")
-            pages = _detect_and_cache(images, conf, cbz_path, model_hash)
+            pages = _detect_and_cache(
+                images, conf, archive_path, archive_hash, model_hash, resolved_model
+            )
     else:
         typer.echo("  Cache disabled — running detection...")
-        pages = _detect_and_cache(images, conf, cbz_path, model_hash)
+        pages = _detect_and_cache(
+            images, conf, archive_path, archive_hash, model_hash, resolved_model
+        )
 
-    # Start server
-    typer.echo(f"Starting reader on http://127.0.0.1:{port}")
+    sorted_pages = [
+        PageResult(
+            filename=page.filename,
+            size=page.size,
+            panels=sort_panels(page.panels, rtl=rtl),
+        )
+        for page in pages
+    ]
+
+    url = f"http://127.0.0.1:{port}"
+    typer.echo(f"Starting reader on {url}")
     typer.echo("Press Ctrl+C to stop")
 
-    # Set module-level state for server
     import comic_panel.server as server
-    server.pages_data = pages
+
+    server.pages_data = sorted_pages
     server.rtl_mode = rtl
     server.extraction_dir = images[0].parent if images else None
+
+    if open_browser:
+        timer = threading.Timer(0.5, webbrowser.open, args=[url])
+        timer.daemon = True
+        timer.start()
 
     try:
         uvicorn.run(
@@ -107,16 +150,30 @@ def main(
 
 
 def _detect_and_cache(
-    images: list[Path], conf: float, cbz_path: Path, model_hash: str
-) -> list:
-    """Run detection and save to cache."""
-    pages = detect_panels(images, conf=conf)
+    images: list[Path],
+    conf: float,
+    archive_path: Path,
+    archive_hash: str,
+    model_hash: str,
+    model_path: Path,
+) -> list[PageResult]:
+    """Run detection with a progress bar and save results to cache."""
+    with typer.progressbar(length=len(images), label="Detecting panels") as progress:
+        pages = detect_panels(
+            images,
+            conf=conf,
+            model_path=model_path,
+            on_progress=lambda _done, _total: progress.update(1),
+        )
+
     entry = CacheEntry(
         model_hash=model_hash,
         pages=pages,
         created_at=datetime.datetime.now().isoformat(),
+        conf=conf,
+        schema_version=CACHE_SCHEMA_VERSION,
     )
-    save_cache(cbz_path, entry)
+    save_cache(archive_path, entry, archive_hash=archive_hash)
     return pages
 
 
